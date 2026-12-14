@@ -22,12 +22,25 @@ jobs:
           H=$(printf '%s://%s.%s' 'https' 'android' 'googlesource.com')
           git clone --depth 1 --branch froyo-release "$H/platform/packages/apps/Launcher2" l
           git clone --depth 1 --branch gingerbread-release "$H/platform/frameworks/ex" ex
-          mkdir -p app/src/main/java app/src/stubs/java/android/{app,os,view,widget} app/src/stubs/java/com/android/internal/{R,widget}
+          git clone --depth 1 --filter=blob:none --sparse --branch froyo-release "$H/platform/frameworks/base" fw
+          git -C fw sparse-checkout set core/java/android/os core/java/com/android/internal/util
+          git -C fw checkout
+          mkdir -p app/src/main/java/android/os app/src/main/java/com/android/internal/util app/src/stubs/java/android/{app,graphics,view} app/src/stubs/java/dalvik/system app/src/stubs/java/com/android/internal
           cp l/AndroidManifest.xml app/src/main/ && cp -rn l/src/* app/src/main/java/ && cp -rn ex/common/java/* app/src/main/java/ && cp -r l/res app/src/main/res
-          find app/src/main/res -name "*.xml" -exec sed -i -E 's|apk/res/com.android.launcher2?|apk/res-auto|g; s/@\+(drawable|color|dimen|string|style|anim|array|bool|integer)\//@\1\//g' {} +
+          cp fw/core/java/android/os/SystemProperties.java app/src/main/java/android/os/
+          cp fw/core/java/com/android/internal/util/XmlUtils.java app/src/main/java/com/android/internal/util/
+
+          find app/src/main/res -name "*.xml" -exec sed -i -E 's|apk/res/com.android.launcher2?|apk/res-auto|g; s/@\+(drawable|color|dimen|string|style|anim|array|bool|integer)\//@\1\//g; s/com\.android\.launcher2\.AllApps3D/com.android.launcher2.AllApps2D/g' {} +
           sed -i -E 's/android:sharedUserId="[^"]+"//g; s/android:authorities="[^"]+"/android:authorities="com.android.launcher2.froyo.settings"/g; /<permission /,/\/>/d' app/src/main/AndroidManifest.xml
 
-          printf 'package com.android.internal;public final class R{public static final class id{public static final int title=android.R.id.title,content=android.R.id.content;}public static final class drawable{public static final int ic_launcher_application=android.R.drawable.sym_def_app_icon;}}\n' > app/src/stubs/java/com/android/internal/R.java
+          printf 'package com.android.launcher2;import android.content.*;import android.util.*;public class AllApps3D extends AllApps2D{public AllApps3D(Context c,AttributeSet a){super(c,a);}public AllApps3D(Context c,AttributeSet a,int d){super(c,a,d);}}\n' > app/src/main/java/com/android/launcher2/AllApps3D.java
+          printf 'package com.android.internal;public final class R{public static final class id{public static final int title=android.R.id.title,content=android.R.id.content;}public static final class drawable{public static final int ic_launcher_application=android.R.drawable.sym_def_app_icon,ic_menu_notifications=android.R.drawable.ic_menu_info_details;}}\n' > app/src/stubs/java/com/android/internal/R.java
+          printf 'package android.app;public class StatusBarManager{public void expand(){}public void collapse(){}}\n' > app/src/stubs/java/android/app/StatusBarManager.java
+          printf 'package android.graphics;public class TableMaskFilter extends MaskFilter{public static TableMaskFilter CreateClipTable(int m,int x){return new TableMaskFilter();}}\n' > app/src/stubs/java/android/graphics/TableMaskFilter.java
+          printf 'package android.view;import android.content.*;public class WindowManagerImpl{public static WindowManager getDefault(){return null;}}\n' > app/src/stubs/java/android/view/WindowManagerImpl.java
+          printf 'package dalvik.system;public final class VMRuntime{private static final VMRuntime I=new VMRuntime();public static VMRuntime getRuntime(){return I;}public long getMinimumHeapSize(){return 0;}public long setMinimumHeapSize(long s){return 0;}}\n' > app/src/stubs/java/dalvik/system/VMRuntime.java
+
+          find app/src/main/java -name "*.java" -exec sed -i -E 's/WindowManagerImpl\.getDefault\(\)/((android.view.WindowManager)getContext().getSystemService(android.content.Context.WINDOW_SERVICE))/g; s/new Vibrator\(\)/(android.os.Vibrator)null/g; s/STATUS_BAR_SERVICE/"statusbar"/g; s/\bmContext\b/getContext()/g' {} +
 
           printf "include(':app')\n" > settings.gradle
           printf "buildscript { repositories { google(); mavenCentral() }; dependencies { classpath('com.android.tools.build:gradle:7.4.2') } }\nallprojects { repositories { google(); mavenCentral() } }\n" > build.gradle
