@@ -44,6 +44,8 @@ jobs:
           find app/src/main/java -name "*.java" -exec sed -i -E 's/WindowManagerImpl\.getDefault\(\)/((android.view.WindowManager)getContext().getSystemService(android.content.Context.WINDOW_SERVICE))/g; s/new Vibrator\(\)/(android.os.Vibrator)null/g; s/STATUS_BAR_SERVICE/"statusbar"/g; s/\bmContext\b/getContext()/g' {} +
           sed -i 's/getContext()/mContext/g' app/src/main/java/com/android/launcher2/{DragController.java,LauncherModel.java,IconCache.java,LiveFolderAdapter.java,LauncherProvider.java} app/src/main/java/com/android/common/NetworkConnectivityListener.java
           sed -i 's/\bmContext\b/context/g' app/src/main/java/com/android/launcher2/LiveFolderAdapter.java && sed -i '1,180s/\bmContext\b/getContext()/g' app/src/main/java/com/android/launcher2/LauncherProvider.java
+          find app/src/main/java -name "*.java" -exec sed -i -E 's/com\.android\.launcher2\.settings/com.android.launcher2.froyo.settings/g; s/\(android\.os\.Vibrator\)null/null;if(false)/g' {} +
+          sed -i 's/private final Vibrator mVibrator = null;if(false);/private final Vibrator mVibrator = null;/g; s/mVibrator\.vibrate(/if(mVibrator!=null)mVibrator.vibrate(/g' app/src/main/java/com/android/launcher2/DragController.java          
           printf "include(':app')\n" > settings.gradle
           printf "buildscript { repositories { google(); mavenCentral() }; dependencies { classpath('com.android.tools.build:gradle:7.4.2') } }\nallprojects { repositories { google(); mavenCentral() } }\n" > build.gradle
           printf "apply plugin: 'com.android.application'\n" > app/build.gradle
